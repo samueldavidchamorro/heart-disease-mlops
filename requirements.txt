@@ -1,0 +1,11 @@
+# Entorno completo de desarrollo (notebooks, entrenamiento, tests, monitoreo).
+# La imagen de produccion usa el subconjunto de docker/requirements.txt.
+-r docker/requirements.txt
+
+matplotlib==3.10.3
+seaborn==0.13.2
+evidently==0.7.21
+jupyter
+pytest==9.1.1
+httpx
+flake8

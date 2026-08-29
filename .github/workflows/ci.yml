@@ -1,0 +1,80 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+env:
+  # evita que las librerias envien telemetria desde el runner
+  DO_NOT_TRACK: "1"
+
+jobs:
+  entrenamiento:
+    name: Lint, entrenamiento, tests y drift
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.10"
+          cache: pip
+
+      - name: Instalar dependencias
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+
+      - name: Lint (flake8)
+        run: flake8 app/ src/ tests/ monitoring/
+
+      - name: Entrenar y exportar el modelo
+        run: python -m src.train
+
+      - name: Tests
+        run: pytest tests/ -q
+
+      - name: Monitoreo de deriva (puerta de calidad)
+        run: python -m monitoring.drift_report --fallar-si-deriva --umbral 0.3
+
+      - name: Publicar modelo y reportes
+        uses: actions/upload-artifact@v4
+        with:
+          name: modelo-y-reportes
+          path: |
+            app/model.joblib
+            reports/
+
+  docker:
+    name: Construir imagen y probar la API
+    runs-on: ubuntu-latest
+    needs: entrenamiento
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Construir la imagen
+        run: docker build -t heart-api:ci -f docker/Dockerfile .
+
+      - name: Levantar el contenedor
+        run: |
+          docker run -d --name heart-api -p 8000:8000 heart-api:ci
+          for i in $(seq 1 30); do
+            curl -sf http://localhost:8000/health && break
+            sleep 2
+          done
+
+      - name: Probar /predict
+        run: |
+          set -e
+          respuesta=$(curl -s -X POST http://localhost:8000/predict \
+            -H "Content-Type: application/json" \
+            -d '{"features": [62, 140, 268, 0, 160, 3.6, "F", "ASY", "LVH", "N", "Down"]}')
+          echo "$respuesta"
+          echo "$respuesta" | grep -q '"prediction":1'
+
+      - name: Logs del contenedor
+        if: always()
+        run: docker logs heart-api

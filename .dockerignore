@@ -1,0 +1,11 @@
+notebooks/
+data/
+reports/
+tests/
+src/
+k8s/
+.github/
+**/__pycache__/
+*.ipynb
+*.html
+.venv/

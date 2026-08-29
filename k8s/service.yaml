@@ -1,0 +1,16 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: heart-service
+  labels:
+    app: heart-model
+spec:
+  selector:
+    app: heart-model
+  ports:
+    - protocol: TCP
+      port: 80
+      targetPort: 8000
+  # en minikube, LoadBalancer se expone con `minikube service heart-service`
+  # o `minikube tunnel`; NodePort tambien funciona en local
+  type: LoadBalancer
