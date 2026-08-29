@@ -14,10 +14,10 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Set up Python
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@v7
         with:
           python-version: "3.10"
           cache: pip
@@ -40,7 +40,7 @@ jobs:
         run: python -m monitoring.drift_report --fallar-si-deriva --umbral 0.3
 
       - name: Publicar modelo y reportes
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: modelo-y-reportes
           path: |
@@ -53,7 +53,7 @@ jobs:
     needs: entrenamiento
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Construir la imagen
         run: docker build -t heart-api:ci -f docker/Dockerfile .
