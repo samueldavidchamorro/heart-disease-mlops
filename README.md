@@ -325,19 +325,29 @@ minikube delete
 
 ## Etapa 5 — Integración continua: GitHub Actions
 
-Workflow: `.github/workflows/ci.yml` — se ejecuta en cada `push` y `pull request`.
+Workflow: `.github/workflows/ci.yml` — se ejecuta en cada `push` y `pull request`, en dos trabajos.
+
+**Trabajo 1 — `entrenamiento`:**
 
 ```
-checkout → setup Python 3.10 → instalar dependencias → flake8 → entrenar → pytest → drift report → subir artefactos
+checkout → Python 3.10 → dependencias → flake8 → entrenar → pytest → drift (puerta de calidad) → subir artefactos
 ```
 
-El pipeline entrena el modelo antes de los tests (uno de ellos verifica que `model.joblib` sea un
-`Pipeline` utilizable) y publica `app/model.joblib` y `reports/` como artefactos de la ejecución.
+Entrena antes de los tests porque uno de ellos verifica que `model.joblib` sea un `Pipeline`
+utilizable, y publica `app/model.joblib` y `reports/` como artefactos descargables de la ejecución.
 
-Localmente:
+**Trabajo 2 — `docker`:** construye la imagen, levanta el contenedor, espera a que `/health`
+responda y comprueba que `/predict` devuelve `"prediction":1` para un paciente de riesgo conocido.
+Así el CI no solo valida el código: valida que la imagen desplegable funciona.
+
+Los mismos pasos, localmente:
 
 ```bash
 python -m flake8 app/ src/ tests/ monitoring/
+```
+
+```bash
+python -m src.train && python -m pytest tests -q
 ```
 
 ---
@@ -372,6 +382,21 @@ columnas (36,4 %) con deriva:
 
 Salidas: `reports/drift_report.html` (copiado también a `drift_report.html` en la raíz) y
 `reports/drift_report_simulado.html`.
+
+### El monitoreo como puerta de calidad
+
+Un HTML que nadie abre no es monitoreo. Con `--fallar-si-deriva` el script devuelve **código de
+salida 1** cuando la proporción de columnas derivadas supera `--umbral` (0.3 por defecto), de modo
+que el CI falla y alguien se entera:
+
+```bash
+python -m monitoring.drift_report --fallar-si-deriva --umbral 0.3
+```
+
+| Escenario | Columnas con deriva | Código de salida |
+|---|---|---|
+| baseline (`train` vs `test`) | 0 / 11 (0 %) | `0` |
+| `--simular-deriva` | 4 / 11 (36,4 %) | `1` |
 
 En producción, deriva sostenida en las variables de entrada es la señal para reentrenar: el modelo
 sigue funcionando, pero sobre una población que ya no se parece a la que aprendió.
